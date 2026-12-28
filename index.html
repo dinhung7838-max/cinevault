@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="CineVault — Web xem phim cá nhân chuẩn rạp chiếu: dán link phim trực tiếp (MP4, HLS/M3U8, WebM), tải phụ đề SRT/VTT/ASS song ngữ, đăng nhập Google để lưu thư viện phim và phụ đề.">
+  <meta name="theme-color" content="#090b10">
+  <title>CineVault — Rạp Chiếu Phim Cá Nhân</title>
+
+  <!-- Modern Vietnamese Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <!-- HLS.js for .m3u8 adaptive streaming -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js" defer></script>
+  <!-- Google Identity Services (GIS) for real Google Sign-In -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Bỏ qua tới nội dung chính</a>
+
+  <!-- Top Navigation Header -->
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <div class="brand-group">
+        <a href="#top" class="brand" id="brand-logo" aria-label="CineVault Trang chủ">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+              <rect x="2" y="4" width="28" height="24" rx="6" fill="url(#cv-grad)" />
+              <path d="M13 11.2v9.6l8.2-4.8-8.2-4.8z" fill="#090b10" />
+              <defs>
+                <linearGradient id="cv-grad" x1="2" y1="4" x2="30" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#f7c948"/>
+                  <stop offset="1" stop-color="#e85d3f"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </span>
+          <span class="brand-text">
+            <strong>CineVault</strong>
+            <small>Rạp Phim Cá Nhân</small>
+          </span>
+        </a>
+
+        <nav class="main-nav" aria-label="Điều hướng chính">
+          <button type="button" class="nav-link is-active" data-view="watch">Phòng Chiếu</button>
+          <button type="button" class="nav-link" data-view="library">Thư Viện <span class="nav-badge" id="nav-library-count">0</span></button>
+          <button type="button" class="nav-link" data-view="favorites">Yêu Thích</button>
+          <button type="button" class="nav-link" data-view="history">Lịch Sử</button>
+        </nav>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-open-quick-paste">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          <span>Dán Link Phim</span>
+        </button>
+
+        <button type="button" class="btn-icon" id="btn-shortcuts-help" title="Phím tắt (nhấn ?)" aria-label="Xem phím tắt">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="5" width="20" height="14" rx="2"/>
+            <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h8"/>
+          </svg>
+        </button>
+
+        <!-- Auth Area: Google Sign-In Button or Signed-in User Chip -->
+        <div class="auth-slot" id="auth-slot">
+          <button type="button" class="btn-google" id="btn-google-signin">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+              <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+            </svg>
+            <span>Đăng nhập Google</span>
+          </button>
+
+          <div class="user-menu hidden" id="user-menu">
+            <button type="button" class="user-chip" id="btn-user-dropdown" aria-expanded="false" aria-haspopup="menu">
+              <img class="user-avatar" id="user-avatar" src="" alt="" width="28" height="28">
+              <span class="user-meta">
+                <span class="user-name" id="user-name">Người dùng</span>
+                <span class="user-mode" id="user-mode-badge">Google</span>
+              </span>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M6 9l6 6 6-6"/>
+              </svg>
+            </button>
+
+            <div class="dropdown-menu hidden" id="user-dropdown" role="menu">
+              <div class="dropdown-header">
+                <strong id="dropdown-user-name">Người dùng</strong>
+                <small id="dropdown-user-email">email@gmail.com</small>
+              </div>
+              <button type="button" class="dropdown-item" id="btn-export-backup" role="menuitem">
+                <span>Xuất sao lưu thư viện (.json)</span>
+              </button>
+              <button type="button" class="dropdown-item" id="btn-import-backup" role="menuitem">
+                <span>Nhập bản sao lưu (.json)</span>
+              </button>
+              <input type="file" id="input-import-backup" accept="application/json,.json" hidden>
+              <button type="button" class="dropdown-item" id="btn-oauth-settings" role="menuitem">
+                <span>Cài đặt Google OAuth Client ID</span>
+              </button>
+              <hr class="dropdown-divider">
+              <button type="button" class="dropdown-item text-danger" id="btn-signout" role="menuitem">
+                <span>Đăng xuất</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <!-- Cinema Stage Section -->
+    <section class="cinema-stage" id="cinema-stage" aria-label="Trình phát phim">
+      <div class="container stage-layout" id="stage-layout">
+        <!-- Main Video Player Container -->
+        <div class="player-column">
+          <div class="player-shell" id="player-shell" tabindex="0" aria-label="Khung trình phát video">
+            <!-- Native HTML5 Video: phát trực tiếp từ link gốc (không ép CORS, preload=auto để nạp nhanh) -->
+            <video id="video-el" class="video-el" playsinline preload="auto"></video>
+
+            <!-- Iframe Fallback (YouTube / Embeds) -->
+            <div class="embed-container hidden" id="embed-container">
+              <iframe id="embed-iframe" title="Trình phát nhúng" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
+            </div>
+
+            <!-- Custom Styled Subtitle Overlay (Primary + Secondary Dual Sub) -->
+            <div class="subtitle-stage" id="subtitle-stage" aria-live="off">
+              <div class="subtitle-cue subtitle-secondary hidden" id="subtitle-secondary"></div>
+              <div class="subtitle-cue subtitle-primary hidden" id="subtitle-primary"></div>
+            </div>
+
+            <!-- Drag & Drop Overlay -->
+            <div class="drop-overlay hidden" id="drop-overlay">
+              <div class="drop-overlay-box">
+                <svg viewBox="0 0 24 24" width="42" height="42" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+                <strong>Thả tệp phụ đề (.srt, .vtt, .ass) hoặc video vào đây</strong>
+                <span>Phụ đề sẽ tự động nạp & đồng bộ ngay lập tức</span>
+              </div>
+            </div>
+
+            <!-- Empty / Welcome State -->
+            <div class="player-empty" id="player-empty">
+              <div class="player-empty-content">
+                <div class="empty-badge">4K • HLS / MP4 • Phụ đề Song Ngữ</div>
+                <h1>Dán link phim &amp; thưởng thức chuẩn rạp chiếu</h1>
+                <p>Hỗ trợ link trực tiếp <code>.mp4</code>, <code>.m3u8</code> (HLS), <code>.webm</code>, tệp video trên máy, tải phụ đề <code>.srt / .vtt / .ass</code> và đăng nhập Google để lưu toàn bộ kho phim của riêng bạn.</p>
+                <div class="empty-actions">
+                  <button type="button" class="btn btn-primary" id="btn-empty-paste">Dán Link Phim Ngay</button>
+                  <button type="button" class="btn btn-secondary" id="btn-play-demo">Xem Phim Mẫu + Phụ Đề</button>
+                  <label class="btn btn-ghost" for="input-local-video">Mở Video Từ Máy</label>
+                  <input type="file" id="input-local-video" accept="video/*,.mkv,.mp4,.webm,.mov" hidden>
+                </div>
+              </div>
+            </div>
+
+            <!-- Loading Spinner & Buffering -->
+            <div class="player-loader hidden" id="player-loader" role="status" aria-label="Đang tải video">
+              <div class="spinner"></div>
+              <span id="player-loader-text">Đang tải luồng phát...</span>
+            </div>
+
+            <!-- Error State Overlay -->
+            <div class="player-error hidden" id="player-error" role="alert">
+              <div class="player-error-card">
+                <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="#ff6b6b" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"/>
+                  <line x1="12" y1="8" x2="12" y2="12"/>
+                  <line x1="12" y1="16" x2="12.01" y2="16"/>
+                </svg>
+                <h3 id="player-error-title">Không thể phát liên kết này</h3>
+                <p id="player-error-msg">Nguồn video có thể bị chặn CORS, hết hạn token hoặc sai định dạng.</p>
+                <div class="error-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-retry-direct">Tải lại luồng gốc</button>
+                  <a class="btn btn-ghost btn-sm hidden" id="btn-open-raw-link" href="#" target="_blank" rel="noopener noreferrer">Mở link gốc ↗</a>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-open-cors-help">Xem hướng dẫn khắc phục</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Center Feedback HUD (Play/Pause/Seek/Vol/Sub Delay) -->
+            <div class="player-hud hidden" id="player-hud" aria-hidden="true"></div>
+
+            <!-- Top Overlay Bar inside Player -->
+            <div class="player-top-bar" id="player-top-bar">
+              <div class="player-now-playing">
+                <span class="format-pill hidden" id="player-format-pill">MP4</span>
+                <span class="player-title-overlay" id="player-title-overlay">Chưa chọn phim</span>
+              </div>
+              <div class="player-top-actions">
+                <button type="button" class="ctrl-btn" id="btn-screenshot" title="Chụp khung hình (ảnh PNG)" aria-label="Chụp ảnh màn hình">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                    <circle cx="12" cy="13" r="4"/>
+                  </svg>
+                </button>
+                <button type="button" class="ctrl-btn" id="btn-aspect-ratio" title="Đổi tỷ lệ khung hình" aria-label="Tỷ lệ khung hình">
+                  <span class="ctrl-text" id="aspect-ratio-label">Mặc định</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Bottom Custom Control Bar -->
+            <div class="player-controls" id="player-controls">
+              <!-- Seek Timeline -->
+              <div class="timeline-wrap" id="timeline-wrap" role="slider" aria-label="Thanh thời gian" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+                <div class="timeline-tooltip hidden" id="timeline-tooltip">00:00</div>
+                <div class="timeline-track">
+                  <div class="timeline-buffered" id="timeline-buffered"></div>
+                  <div class="timeline-progress" id="timeline-progress"></div>
+                  <div class="timeline-thumb" id="timeline-thumb"></div>
+                </div>
+              </div>
+
+              <div class="controls-row">
+                <div class="controls-left">
+                  <button type="button" class="ctrl-btn" id="btn-play-pause" title="Phát / Tạm dừng (Space)" aria-label="Phát hoặc tạm dừng">
+                    <svg class="icon-play" viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                      <path d="M6 4l15 8-15 8V4z"/>
+                    </svg>
+                    <svg class="icon-pause hidden" viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                      <rect x="6" y="4" width="4" height="16" rx="1"/>
+                      <rect x="14" y="4" width="4" height="16" rx="1"/>
+                    </svg>
+                  </button>
+
+                  <button type="button" class="ctrl-btn" id="btn-skip-back" title="Lùi 10 giây (J)" aria-label="Lùi 10 giây">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/>
+                    </svg>
+                  </button>
+
+                  <button type="button" class="ctrl-btn" id="btn-skip-fwd" title="Tới 10 giây (L)" aria-label="Tới 10 giây">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M13 17l5-5-5-5M6 17l5-5-5-5"/>
+                    </svg>
+                  </button>
+
+                  <div class="volume-control">
+                    <button type="button" class="ctrl-btn" id="btn-mute" title="Tắt / Bật tiếng (M)" aria-label="Tắt hoặc bật tiếng">
+                      <svg class="icon-vol" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/>
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                      </svg>
+                      <svg class="icon-muted hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/>
+                        <line x1="23" y1="9" x2="17" y2="15"/>
+                        <line x1="17" y1="9" x2="23" y2="15"/>
+                      </svg>
+                    </button>
+                    <input type="range" id="volume-slider" class="volume-slider" min="0" max="1" step="0.02" value="1" aria-label="Âm lượng">
+                  </div>
+
+                  <div class="time-display" aria-label="Thời gian phát">
+                    <span id="time-current">00:00</span>
+                    <span class="time-sep">/</span>
+                    <span id="time-duration">00:00</span>
+                  </div>
+                </div>
+
+                <div class="controls-right">
+                  <!-- Dual Subtitle Quick Popover (works in Fullscreen too!) -->
+                  <div class="ctrl-popover-wrap">
+                    <button type="button" class="ctrl-btn ctrl-dual-btn" id="btn-dual-sub-menu" title="Phụ đề & Song ngữ (C)" aria-label="Menu phụ đề song ngữ">
+                      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="2" y="4" width="20" height="16" rx="2"/>
+                        <path d="M6 11h12M6 15h8"/>
+                      </svg>
+                      <span class="ctrl-text" id="dual-sub-btn-label">Song ngữ</span>
+                      <span class="sub-dot hidden" id="sub-active-dot"></span>
+                    </button>
+
+                    <div class="ctrl-menu ctrl-menu-wide hidden" id="menu-dual-sub" role="menu">
+                      <div class="ctrl-menu-header">
+                        <span class="ctrl-menu-title">Phụ đề Song ngữ</span>
+                        <label class="toggle-mini">
+                          <input type="checkbox" id="chk-dual-enabled" checked>
+                          <span>Bật</span>
+                        </label>
+                      </div>
+                      <div class="ctrl-sub-row">
+                        <label for="select-player-sub-1">Dòng 1 (Chính - Trắng)</label>
+                        <select id="select-player-sub-1"></select>
+                      </div>
+                      <div class="ctrl-sub-row">
+                        <label for="select-player-sub-2">Dòng 2 (Song ngữ - Vàng)</label>
+                        <select id="select-player-sub-2"></select>
+                      </div>
+                      <div class="ctrl-sub-actions">
+                        <button type="button" class="btn btn-ghost btn-xs" id="btn-swap-dual-sub">⇅ Đảo trên/dưới</button>
+                        <button type="button" class="btn btn-ghost btn-xs" id="btn-sub-settings">⚙ Giao diện</button>
+                        <label class="btn btn-secondary btn-xs" for="input-sub-add-live">+ Tải Sub</label>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Speed Selector -->
+                  <div class="ctrl-popover-wrap">
+                    <button type="button" class="ctrl-btn" id="btn-speed" title="Tốc độ phát" aria-label="Tốc độ phát">
+                      <span class="ctrl-text" id="speed-label">1x</span>
+                    </button>
+                    <div class="ctrl-menu hidden" id="menu-speed" role="menu">
+                      <div class="ctrl-menu-title">Tốc độ phát</div>
+                      <button type="button" data-speed="0.5">0.5x</button>
+                      <button type="button" data-speed="0.75">0.75x</button>
+                      <button type="button" data-speed="1" class="is-selected">1x (Chuẩn)</button>
+                      <button type="button" data-speed="1.25">1.25x</button>
+                      <button type="button" data-speed="1.5">1.5x</button>
+                      <button type="button" data-speed="2">2x</button>
+                    </div>
+                  </div>
+
+                  <!-- HLS Quality Selector -->
+                  <div class="ctrl-popover-wrap hidden" id="quality-wrap">
+                    <button type="button" class="ctrl-btn" id="btn-quality" title="Chất lượng video" aria-label="Chất lượng video">
+                      <span class="ctrl-text" id="quality-label">Auto</span>
+                    </button>
+                    <div class="ctrl-menu hidden" id="menu-quality" role="menu">
+                      <div class="ctrl-menu-title">Độ phân giải</div>
+                      <div id="quality-options"></div>
+                    </div>
+                  </div>
+
+                  <!-- Picture-in-Picture -->
+                  <button type="button" class="ctrl-btn" id="btn-pip" title="Cửa sổ nổi PiP (P)" aria-label="Picture in Picture">
+                    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect x="2" y="4" width="20" height="16" rx="2"/>
+                      <rect x="12" y="11" width="7" height="5" rx="1" fill="currentColor"/>
+                    </svg>
+                  </button>
+
+                  <!-- Theater Mode -->
+                  <button type="button" class="ctrl-btn" id="btn-theater" title="Chế độ rạp chiếu (T)" aria-label="Chế độ rạp chiếu">
+                    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect x="2" y="5" width="20" height="14" rx="2"/>
+                    </svg>
+                  </button>
+
+                  <!-- Fullscreen -->
+                  <button type="button" class="ctrl-btn" id="btn-fullscreen" title="Toàn màn hình (F)" aria-label="Toàn màn hình">
+                    <svg class="icon-fs-enter" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="15 3 21 3 21 9"/>
+                      <polyline points="9 21 3 21 3 15"/>
+                      <line x1="21" y1="3" x2="14" y2="10"/>
+                      <line x1="3" y1="21" x2="10" y2="14"/>
+                    </svg>
+                    <svg class="icon-fs-exit hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="4 14 10 14 10 20"/>
+                      <polyline points="20 10 14 10 14 4"/>
+                      <line x1="14" y1="10" x2="21" y2="3"/>
+                      <line x1="3" y1="21" x2="10" y2="14"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Movie Info & Action Bar Under Player -->
+          <div class="now-playing-bar" id="now-playing-bar">
+            <div class="now-playing-info">
+              <div class="title-row">
+                <h2 id="current-movie-title">Sẵn sàng phát phim</h2>
+                <span class="meta-badge hidden" id="current-movie-category">Phim lẻ</span>
+                <span class="meta-badge accent hidden" id="current-movie-saved-badge">Đã lưu</span>
+              </div>
+              <p class="current-movie-url" id="current-movie-url">Dán link video ở bảng bên cạnh hoặc chọn một phim từ thư viện của bạn.</p>
+            </div>
+            <div class="now-playing-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-save-current" disabled>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+                </svg>
+                <span id="btn-save-current-text">Lưu phim &amp; Sub</span>
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-fav-current" disabled title="Thêm vào Yêu thích">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                </svg>
+                <span>Yêu thích</span>
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-link" disabled title="Sao chép link phim">
+                <span>Sao chép link</span>
+              </button>
+              <a class="btn btn-ghost btn-sm hidden" id="btn-open-original-url" href="#" target="_blank" rel="noopener noreferrer" title="Mở liên kết gốc trong tab mới">
+                <span>Link gốc ↗</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Side Panel: Paste Link & Subtitle Upload Console -->
+        <aside class="studio-panel" id="studio-panel" aria-label="Bảng nạp phim và phụ đề">
+          <div class="panel-tabs" role="tablist">
+            <button type="button" class="panel-tab is-active" role="tab" aria-selected="true" data-panel="paste">Nạp Link &amp; Sub</button>
+            <button type="button" class="panel-tab" role="tab" aria-selected="false" data-panel="subtitles">Phụ Đề (<span id="sub-count-tab">0</span>)</button>
+            <button type="button" class="panel-tab" role="tab" aria-selected="false" data-panel="queue">Hàng Đợi</button>
+          </div>
+
+          <!-- Tab 1: Paste Movie Link & Upload Sub -->
+          <div class="panel-body" id="panel-paste">
+            <form id="paste-movie-form" class="compact-form" novalidate>
+              <div class="form-group">
+                <label for="input-movie-url">Link phim <span class="req">*</span></label>
+                <div class="input-with-badge">
+                  <input type="url" id="input-movie-url" placeholder="https://.../movie.mp4 hoặc .m3u8, YouTube..." required autocomplete="off">
+                  <span class="detected-type hidden" id="url-detected-type">MP4</span>
+                </div>
+                <small class="field-hint">Hỗ trợ MP4, WebM, HLS (.m3u8), Google Drive link, YouTube.</small>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="input-movie-title">Tên phim</label>
+                  <input type="text" id="input-movie-title" placeholder="Tự động nhận từ link...">
+                </div>
+                <div class="form-group">
+                  <label for="input-movie-category">Thể loại</label>
+                  <select id="input-movie-category">
+                    <option value="Phim lẻ">Phim lẻ</option>
+                    <option value="Phim bộ">Phim bộ</option>
+                    <option value="Anime">Anime</option>
+                    <option value="Hành động">Hành động</option>
+                    <option value="Khoa học viễn tưởng">Viễn tưởng</option>
+                    <option value="Tài liệu">Tài liệu</option>
+                    <option value="Khác">Khác</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="input-movie-poster">Ảnh bìa / Poster (tuỳ chọn)</label>
+                <input type="url" id="input-movie-poster" placeholder="https://.../poster.jpg">
+              </div>
+
+              <!-- Quick Dual Subtitle Upload Zone -->
+              <div class="form-group">
+                <label>Tải phụ đề Song ngữ lên (.srt, .vtt, .ass)</label>
+                <div class="dual-upload-grid">
+                  <label class="upload-dropzone upload-compact" id="sub-upload-zone-1" for="input-sub-file-1">
+                    <div>
+                      <strong>Sub 1 (Chính)</strong>
+                      <span id="sub-slot-1-label">Chọn file .srt/.vtt/.ass</span>
+                    </div>
+                    <input type="file" id="input-sub-file-1" accept=".srt,.vtt,.ass,.ssa,text/vtt" hidden>
+                  </label>
+                  <label class="upload-dropzone upload-compact" id="sub-upload-zone-2" for="input-sub-file-2">
+                    <div>
+                      <strong>Sub 2 (Song ngữ)</strong>
+                      <span id="sub-slot-2-label">Chọn thêm ngôn ngữ 2</span>
+                    </div>
+                    <input type="file" id="input-sub-file-2" accept=".srt,.vtt,.ass,.ssa,text/vtt" hidden>
+                  </label>
+                </div>
+                <label class="upload-dropzone upload-inline" id="sub-upload-zone" for="input-sub-files">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="17 8 12 3 7 8"/>
+                    <line x1="12" y1="3" x2="12" y2="15"/>
+                  </svg>
+                  <span>Hoặc kéo thả nhiều file phụ đề cùng lúc vào đây</span>
+                  <input type="file" id="input-sub-files" accept=".srt,.vtt,.ass,.ssa,text/vtt" multiple hidden>
+                </label>
+                <ul class="staged-sub-list" id="staged-sub-list"></ul>
+              </div>
+
+              <label class="checkbox-row">
+                <input type="checkbox" id="chk-auto-save" checked>
+                <span>Tự động lưu vào tài khoản Google của tôi</span>
+              </label>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary btn-block">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                    <path d="M6 4l15 8-15 8V4z"/>
+                  </svg>
+                  <span>Phát Phim Ngay</span>
+                </button>
+              </div>
+            </form>
+
+            <!-- Account Status Prompt inside Panel -->
+            <div class="sync-banner" id="sync-banner">
+              <div class="sync-banner-text">
+                <strong id="sync-banner-title">Lưu vĩnh viễn kho phim &amp; phụ đề</strong>
+                <p id="sync-banner-desc">Đăng nhập Google để tự động lưu mọi link phim, tệp phụ đề và tiến độ xem.</p>
+              </div>
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-banner-signin">Đăng nhập</button>
+            </div>
+          </div>
+
+          <!-- Tab 2: Active Movie Subtitles Manager -->
+          <div class="panel-body hidden" id="panel-subtitles">
+            <div class="sub-manager-header">
+              <div>
+                <strong>Phụ đề Song ngữ (2 ngôn ngữ)</strong>
+                <p class="muted-sm">Hiển thị đồng thời Phụ đề Chính &amp; Phụ đề 2 ngay trên video.</p>
+              </div>
+              <label class="btn btn-secondary btn-xs" for="input-sub-add-live">
+                + Thêm Sub
+                <input type="file" id="input-sub-add-live" accept=".srt,.vtt,.ass,.ssa" multiple hidden>
+              </label>
+            </div>
+
+            <div class="dual-status-bar" id="dual-status-bar">
+              <div class="dual-status-pills">
+                <span class="dual-pill primary" id="dual-pill-primary">Dòng 1: Chưa bật</span>
+                <span class="dual-pill secondary" id="dual-pill-secondary">Dòng 2: Chưa bật</span>
+              </div>
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-panel-swap-dual" title="Đảo vị trí 2 ngôn ngữ trên màn hình">⇅ Đảo vị trí</button>
+            </div>
+
+            <div class="sub-delay-box">
+              <div class="sub-delay-top">
+                <span>Đồng bộ thời gian phụ đề</span>
+                <strong id="sub-delay-value">0.0s</strong>
+              </div>
+              <div class="sub-delay-controls">
+                <button type="button" class="btn btn-ghost btn-xs" data-delay="-1">-1s</button>
+                <button type="button" class="btn btn-ghost btn-xs" data-delay="-0.2">-0.2s</button>
+                <button type="button" class="btn btn-ghost btn-xs" data-delay="reset">0s</button>
+                <button type="button" class="btn btn-ghost btn-xs" data-delay="0.2">+0.2s</button>
+                <button type="button" class="btn btn-ghost btn-xs" data-delay="1">+1s</button>
+              </div>
+            </div>
+
+            <div class="sub-track-list" id="active-sub-list">
+              <div class="empty-mini">Chưa có phụ đề nào cho phim này. Tải tệp .srt / .vtt / .ass lên để bắt đầu.</div>
+            </div>
+
+            <button type="button" class="btn btn-ghost btn-sm btn-block" id="btn-open-sub-style">
+              Tuỳ chỉnh cỡ chữ, màu sắc &amp; nền phụ đề
+            </button>
+          </div>
+
+          <!-- Tab 3: Playback Queue / Demo Presets -->
+          <div class="panel-body hidden" id="panel-queue">
+            <div class="sub-manager-header">
+              <div>
+                <strong>Danh sách phát &amp; Phim mẫu</strong>
+                <p class="muted-sm">Tự động chuyển tập tiếp theo khi xem hết.</p>
+              </div>
+              <label class="toggle-mini">
+                <input type="checkbox" id="chk-autoplay-next" checked>
+                <span>Tự chuyển</span>
+              </label>
+            </div>
+            <div class="queue-list" id="queue-list"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Continue Watching Section -->
+    <section class="section-block hidden" id="section-continue">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2>Tiếp tục xem</h2>
+            <p class="section-sub">Tự động ghi nhớ vị trí đang xem dở của bạn</p>
+          </div>
+        </div>
+        <div class="continue-grid" id="continue-grid"></div>
+      </div>
+    </section>
+
+    <!-- Saved Library & Catalog Section -->
+    <section class="section-block" id="section-library">
+      <div class="container">
+        <div class="section-header library-header">
+          <div>
+            <h2 id="library-heading">Thư viện phim của tôi</h2>
+            <p class="section-sub" id="library-subtitle">Lưu link phim cùng tệp phụ đề đã tải lên theo tài khoản Google</p>
+          </div>
+
+          <div class="library-toolbar">
+            <div class="search-box">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <input type="search" id="input-search-library" placeholder="Tìm tên phim, thể loại, tên phụ đề..." aria-label="Tìm kiếm phim">
+            </div>
+
+            <select id="select-filter-category" aria-label="Lọc theo thể loại">
+              <option value="all">Tất cả thể loại</option>
+              <option value="Phim lẻ">Phim lẻ</option>
+              <option value="Phim bộ">Phim bộ</option>
+              <option value="Anime">Anime</option>
+              <option value="Hành động">Hành động</option>
+              <option value="Khoa học viễn tưởng">Viễn tưởng</option>
+              <option value="Tài liệu">Tài liệu</option>
+              <option value="Khác">Khác</option>
+            </select>
+
+            <select id="select-sort-library" aria-label="Sắp xếp thư viện">
+              <option value="recent">Xem gần đây</option>
+              <option value="newest">Mới thêm nhất</option>
+              <option value="title">Tên A → Z</option>
+              <option value="subs">Có nhiều phụ đề</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="filter-pills" id="filter-pills">
+          <button type="button" class="pill is-active" data-filter="all">Tất cả</button>
+          <button type="button" class="pill" data-filter="has-sub">Có phụ đề</button>
+          <button type="button" class="pill" data-filter="favorites">Yêu thích</button>
+          <button type="button" class="pill" data-filter="hls">Luồng HLS (.m3u8)</button>
+          <button type="button" class="pill" data-filter="demos">Phim mẫu có sẵn</button>
+        </div>
+
+        <div class="movie-grid" id="movie-grid"></div>
+      </div>
+    </section>
+
+    <!-- Standard Streaming Features / Standards Section -->
+    <section class="section-block standards-section">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2>Tiêu chuẩn rạp chiếu trực tuyến</h2>
+            <p class="section-sub">Đầy đủ tính năng cốt lõi cho trải nghiệm xem phim mượt mà, an toàn và riêng tư</p>
+          </div>
+        </div>
+        <div class="standards-grid">
+          <article class="standard-card">
+            <div class="std-icon">HD</div>
+            <h3>Đa định dạng &amp; Thích ứng băng thông</h3>
+            <p>Hỗ trợ phát trực tiếp MP4, WebM và luồng thích ứng HLS (.m3u8) với chọn độ phân giải thủ công/tự động, tua nhanh mượt và Picture-in-Picture.</p>
+          </article>
+          <article class="standard-card">
+            <div class="std-icon">CC</div>
+            <h3>Bộ máy phụ đề chuẩn &amp; Song ngữ</h3>
+            <p>Đọc trực tiếp tệp SRT, WebVTT, ASS/SSA có tự nhận mã tiếng Việt, hỗ trợ phụ đề song ngữ, căn chỉnh độ trễ từng 0.2s và tuỳ biến giao diện chữ.</p>
+          </article>
+          <article class="standard-card">
+            <div class="std-icon">GG</div>
+            <h3>Tài khoản Google &amp; Kho lưu trữ riêng</h3>
+            <p>Đăng nhập Google để tách biệt kho link phim, tệp phụ đề đã tải lên, mục yêu thích và vị trí đang xem dở; kèm tính năng xuất/nhập bản sao lưu.</p>
+          </article>
+          <article class="standard-card">
+            <div class="std-icon">DMCA</div>
+            <h3>Tuân thủ bản quyền &amp; Riêng tư</h3>
+            <p>Công cụ phát đa phương tiện cá nhân không lưu trữ tệp phim trên máy chủ công cộng; công khai rõ Điều khoản, Chính sách bảo mật và quy trình DMCA.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Standard Movie Website Footer (Compliance, Legal, Age Rating, Help) -->
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <strong class="footer-logo">CineVault</strong>
+        <p>Trình phát phim cá nhân chuẩn rạp chiếu — cho phép bạn dán liên kết video hợp pháp, quản lý phụ đề và đồng bộ lịch sử xem theo tài khoản Google.</p>
+        <div class="compliance-badges">
+          <span class="c-badge">Không lưu trữ tệp phim</span>
+          <span class="c-badge">HTML5 &amp; HLS</span>
+          <span class="c-badge">Phân loại nội dung 13+ / T18</span>
+        </div>
+      </div>
+
+      <div class="footer-col">
+        <h4>Hỗ trợ &amp; Kỹ thuật</h4>
+        <ul>
+          <li><button type="button" class="link-btn" data-legal="cors">Hướng dẫn link &amp; lỗi CORS</button></li>
+          <li><button type="button" class="link-btn" id="footer-btn-shortcuts">Danh sách phím tắt trình phát</button></li>
+          <li><button type="button" class="link-btn" id="footer-btn-oauth">Cài đặt Google OAuth thật</button></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4>Pháp lý &amp; Tiêu chuẩn</h4>
+        <ul>
+          <li><button type="button" class="link-btn" data-legal="dmca">Miễn trừ &amp; Bản quyền (DMCA)</button></li>
+          <li><button type="button" class="link-btn" data-legal="terms">Điều khoản sử dụng</button></li>
+          <li><button type="button" class="link-btn" data-legal="privacy">Chính sách bảo mật</button></li>
+        </ul>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© 2026 CineVault. Chỉ đóng vai trò trình phát đa phương tiện phía trình duyệt.</span>
+      <span>Người dùng tự chịu trách nhiệm về tính hợp pháp của liên kết và phụ đề sử dụng.</span>
+    </div>
+  </footer>
+
+  <!-- ================= NATIVE MODALS (<dialog>) ================= -->
+
+  <!-- Modal 1: Google Sign-In & OAuth Setup -->
+  <dialog id="dialog-auth" class="modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Đăng nhập bằng Google</h3>
+        <button type="button" class="btn-icon modal-close" data-close aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-lead">Đăng nhập để lưu vĩnh viễn mọi <strong>link phim</strong>, <strong>tệp phụ đề đã tải lên</strong>, mục yêu thích và vị trí đang xem dở.</p>
+
+        <!-- Real Google Sign-In Container -->
+        <div class="auth-section" id="gis-real-section">
+          <div class="auth-section-title">
+            <span>Google Sign-In chính thức (OAuth 2.0)</span>
+            <span class="status-pill" id="gis-status-pill">Chưa gắn Client ID</span>
+          </div>
+          <div id="gis-button-mount" class="gis-mount"></div>
+          <details class="oauth-setup-details" id="oauth-setup-details">
+            <summary>Cấu hình Google Client ID (2 phút — miễn phí)</summary>
+            <div class="setup-box">
+              <ol>
+                <li>Vào <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer">Google Cloud Console → Credentials</a>.</li>
+                <li>Tạo <strong>OAuth 2.0 Client ID</strong> (loại <em>Web application</em>), thêm Authorized JavaScript origin là <code id="current-origin-code">http://localhost:8080</code>.</li>
+                <li>Dán Client ID vào ô bên dưới và bấm Lưu:</li>
+              </ol>
+              <div class="inline-input-row">
+                <input type="text" id="input-google-client-id" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-save-client-id">Lưu &amp; Kích hoạt</button>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="auth-divider"><span>hoặc dùng ngay không cần cấu hình</span></div>
+
+        <!-- Instant Local Google Profile Sign-In -->
+        <form id="form-local-google" class="compact-form">
+          <div class="auth-section-title">
+            <span>Đăng nhập nhanh (Hồ sơ Google cục bộ)</span>
+            <span class="status-pill ok">Sẵn sàng ngay</span>
+          </div>
+          <p class="muted-sm">Lưu riêng dữ liệu trên trình duyệt này (IndexedDB) theo địa chỉ Gmail của bạn — hỗ trợ lưu phụ đề dung lượng lớn và xuất/nhập bản sao lưu.</p>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="input-demo-name">Tên hiển thị</label>
+              <input type="text" id="input-demo-name" value="Người dùng CineVault" required>
+            </div>
+            <div class="form-group">
+              <label for="input-demo-email">Địa chỉ Gmail</label>
+              <input type="email" id="input-demo-email" value="cinema.fan@gmail.com" required>
+            </div>
+          </div>
+          <button type="submit" class="btn-google btn-google-full">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+              <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+            </svg>
+            <span>Tiếp tục với tài khoản Google này</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modal 2: Subtitle Appearance & Sync Settings -->
+  <dialog id="dialog-sub-settings" class="modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Tuỳ chỉnh phụ đề</h3>
+        <button type="button" class="btn-icon modal-close" data-close aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="sub-preview-box">
+          <div class="sub-preview-text" id="sub-preview-text">Xin chào! Đây là bản xem trước phụ đề tiếng Việt.</div>
+        </div>
+
+        <div class="settings-grid">
+          <div class="form-group">
+            <label for="sub-opt-size">Cỡ chữ (<span id="sub-size-val">26px</span>)</label>
+            <input type="range" id="sub-opt-size" min="16" max="46" step="2" value="26">
+          </div>
+          <div class="form-group">
+            <label for="sub-opt-bottom">Khoảng cách đáy (<span id="sub-bottom-val">8%</span>)</label>
+            <input type="range" id="sub-opt-bottom" min="3" max="28" step="1" value="8">
+          </div>
+          <div class="form-group">
+            <label for="sub-opt-color">Màu chữ</label>
+            <select id="sub-opt-color">
+              <option value="#ffffff">Trắng tinh khiết</option>
+              <option value="#ffe57f">Vàng rạp phim</option>
+              <option value="#80f2ff">Xanh ngọc dịu mắt</option>
+              <option value="#a7f3d0">Xanh lá nhạt</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="sub-opt-bg">Độ mờ nền phụ đề</label>
+            <select id="sub-opt-bg">
+              <option value="0.72">Đen mờ (Chuẩn)</option>
+              <option value="0.92">Đen đậm dễ đọc</option>
+              <option value="0.35">Mờ nhẹ</option>
+              <option value="0">Trong suốt (chỉ viền chữ)</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-sub-style">Đặt lại mặc định</button>
+          <button type="button" class="btn btn-primary btn-sm" data-close>Xong</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modal 3: Keyboard Shortcuts -->
+  <dialog id="dialog-shortcuts" class="modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Phím tắt trình phát chuẩn</h3>
+        <button type="button" class="btn-icon modal-close" data-close aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="shortcuts-grid">
+          <div class="shortcut-item"><kbd>Space</kbd> / <kbd>K</kbd><span>Phát / Tạm dừng</span></div>
+          <div class="shortcut-item"><kbd>←</kbd> / <kbd>→</kbd><span>Tua lùi / tới 5 giây</span></div>
+          <div class="shortcut-item"><kbd>J</kbd> / <kbd>L</kbd><span>Tua lùi / tới 10 giây</span></div>
+          <div class="shortcut-item"><kbd>↑</kbd> / <kbd>↓</kbd><span>Tăng / Giảm âm lượng</span></div>
+          <div class="shortcut-item"><kbd>M</kbd><span>Tắt / Bật âm thanh</span></div>
+          <div class="shortcut-item"><kbd>F</kbd><span>Toàn màn hình</span></div>
+          <div class="shortcut-item"><kbd>T</kbd><span>Chế độ rạp chiếu (Theater)</span></div>
+          <div class="shortcut-item"><kbd>P</kbd><span>Cửa sổ nổi (Picture-in-Picture)</span></div>
+          <div class="shortcut-item"><kbd>C</kbd><span>Bật / Tắt phụ đề</span></div>
+          <div class="shortcut-item"><kbd>[</kbd> / <kbd>]</kbd><span>Chỉnh trễ phụ đề -0.2s / +0.2s</span></div>
+          <div class="shortcut-item"><kbd>0</kbd> – <kbd>9</kbd><span>Nhảy nhanh tới 0% – 90% phim</span></div>
+          <div class="shortcut-item"><kbd>?</kbd><span>Mở bảng phím tắt</span></div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modal 4: Legal / DMCA / Privacy / CORS Help -->
+  <dialog id="dialog-legal" class="modal">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="legal-modal-title">Thông tin</h3>
+        <button type="button" class="btn-icon modal-close" data-close aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body legal-prose" id="legal-modal-body"></div>
+    </div>
+  </dialog>
+
+  <!-- Modal 5: Edit Saved Movie -->
+  <dialog id="dialog-edit-movie" class="modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Chỉnh sửa thông tin phim</h3>
+        <button type="button" class="btn-icon modal-close" data-close aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="form-edit-movie" class="compact-form">
+          <input type="hidden" id="edit-movie-id">
+          <div class="form-group">
+            <label for="edit-movie-title">Tên phim</label>
+            <input type="text" id="edit-movie-title" required>
+          </div>
+          <div class="form-group">
+            <label for="edit-movie-url">Link phim</label>
+            <input type="url" id="edit-movie-url" required>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="edit-movie-category">Thể loại</label>
+              <select id="edit-movie-category">
+                <option value="Phim lẻ">Phim lẻ</option>
+                <option value="Phim bộ">Phim bộ</option>
+                <option value="Anime">Anime</option>
+                <option value="Hành động">Hành động</option>
+                <option value="Khoa học viễn tưởng">Viễn tưởng</option>
+                <option value="Tài liệu">Tài liệu</option>
+                <option value="Khác">Khác</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="edit-movie-poster">Link ảnh bìa</label>
+              <input type="url" id="edit-movie-poster" placeholder="https://...">
+            </div>
+          </div>
+          <div class="modal-footer-actions">
+            <button type="button" class="btn btn-ghost btn-sm" data-close>Huỷ</button>
+            <button type="submit" class="btn btn-primary btn-sm">Lưu thay đổi</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Toast Notification Region -->
+  <div class="toast-region" id="toast-region" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
